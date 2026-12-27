@@ -125,7 +125,8 @@ OpsPage::OpsPage (UiContext& c) : WidgetPage (c), graph (c), env (c, op (0, O_R1
     {
         juce::PopupMenu m, a, b; const int now = (int) ctx.proc.value (S_ALGO); for (int i = 0; i < (int) algorithms().size(); ++i) (i < 32 ? a : b).addItem (i + 1, (i < 32 ? "DX " : "Eight-op ") + juce::String (i + 1), true, i == now);
         m.addSubMenu ("Classic 6-operator (1-32)", a); m.addSubMenu ("Eight operators (33-" + juce::String ((int) algorithms().size()) + ")", b);
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pick), [safe = juce::Component::SafePointer<OpsPage> (this)] (int r) { if (safe != nullptr && r > 0) safe->ctx.proc.applyRouting (r - 1); });
+        const juce::Component::SafePointer<OpsPage> self (this);   // named first: MSVC mis-reads "this" in a nested capture
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pick), [safe = self] (int r) { if (safe != nullptr && r > 0) safe->ctx.proc.applyRouting (r - 1); });
     })
 {
     box (16, 6, 476, 606, "ALGORITHM", orange);
@@ -347,7 +348,8 @@ void showVoiceMenu (UiContext& c, int pad, juce::Component* target)
 MidiBar::MidiBar (UiContext& c) : ctx (c), load ("LOAD .MID", cyan, [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Load a drum MIDI file", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.mid;*.midi;*.MID");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = juce::Component::SafePointer<MidiBar> (this)] (const juce::FileChooser& fc) { if (safe == nullptr || fc.getResult() == juce::File()) return; const auto r = safe->ctx.proc.loadMidiFile (fc.getResult()); safe->ctx.setLcd (r.wasOk() ? "MIDI FILE: " + fc.getResult().getFileNameWithoutExtension().toUpperCase() : r.getErrorMessage().toUpperCase(), r.wasOk() ? orange : pink); });
+        const juce::Component::SafePointer<MidiBar> self (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = self] (const juce::FileChooser& fc) { if (safe == nullptr || fc.getResult() == juce::File()) return; const auto r = safe->ctx.proc.loadMidiFile (fc.getResult()); safe->ctx.setLcd (r.wasOk() ? "MIDI FILE: " + fc.getResult().getFileNameWithoutExtension().toUpperCase() : r.getErrorMessage().toUpperCase(), r.wasOk() ? orange : pink); });
     }), play ("PLAY", orange, [this] { if (ctx.proc.midiSong()) ctx.proc.songPlaying = ! ctx.proc.songPlaying.load(); else ctx.setLcd ("LOAD A .MID FILE FIRST, OR DROP ONE ON THE WINDOW", pink); }),
     copy ("SEND TO SEQUENCER", violet, [this] { const int n = ctx.proc.songToPatterns(); ctx.setLcd (n ? juce::String (n) + " PATTERN" + (n > 1 ? "S" : "") + " WRITTEN - SEE THE SEQUENCER PAGE" : juce::String ("LOAD A .MID FILE FIRST"), n ? orange : pink); }) { for (auto* k : { &load, &play, &copy }) addAndMakeVisible (*k); }
 void MidiBar::resized() { load.setBounds (14, 12, 120, 36); play.setBounds (140, 12, 90, 36); copy.setBounds (getWidth() - 194, 12, 180, 36); }
