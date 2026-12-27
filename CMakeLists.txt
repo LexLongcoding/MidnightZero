@@ -44,7 +44,10 @@ function(mz_setup target)
         target_compile_options(${target} PRIVATE $<$<CONFIG:Release>:-O3 -ffast-math -fno-finite-math-only>)
     endif()
     target_link_libraries(${target} PRIVATE MidnightZeroFonts juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_basics
-        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+        PUBLIC juce::juce_recommended_config_flags)
+    if(MSVC)   # GCC 11 crashes in link-time optimization here, and the engine is a single unit anyway
+        target_link_libraries(${target} PUBLIC juce::juce_recommended_lto_flags)
+    endif()
 endfunction()
 mz_setup(MidnightZero)
 
