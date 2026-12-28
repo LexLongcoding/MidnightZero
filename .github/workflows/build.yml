@@ -49,7 +49,8 @@ jobs:
       - name: Scan with Microsoft Defender
         shell: pwsh
         run: |
-          # Uses Microsoft's cloud check too, as home PCs do. A flagged build fails here, so it is never published;
+          # A flagged build fails here, so it is never published. Asks for Microsoft's cloud check too, but GitHub's machines
+          # don't reach it (ValidateMapsConnection fails), so a clean result here doesn't rule out a false alarm on a home PC;
           # a scanner that doesn't work only gives a warning.
           try {
             Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -CloudBlockLevel Default -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -ErrorAction Stop
