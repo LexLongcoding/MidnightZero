@@ -2,6 +2,10 @@
 
 ![Midnight Zero](https://raw.githubusercontent.com/LexLongcoding/MidnightZero/main/docs/images/1-operators.png)
 
+## Changed in 1.1.1
+- The Windows plugin and the Windows standalone app are now separate downloads
+- Rebuilt for Windows, because Microsoft Defender wrongly flagged 1.1.0
+
 ## New in 1.1.0
 - **LINK button on the envelope:** all eight operators share one curve and move together
 
@@ -23,7 +27,8 @@
 ## Downloads
 | File | What |
 |---|---|
-| `MidnightZero-*-Windows-x64.zip` | Windows 64-bit: **VST3** plugin and **Standalone** app |
+| `MidnightZero-*-Windows-x64-VST3.zip` | Windows 64-bit: **VST3** plugin |
+| `MidnightZero-*-Windows-x64-Standalone.zip` | Windows 64-bit: **Standalone** app |
 | `MidnightZero-*-Linux-x86_64.tar.gz` | Linux x86_64: **VST3** plugin and **Standalone** app |
 | `MidnightZero-*-User-Manual.pdf` | The user manual |
 

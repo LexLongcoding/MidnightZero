@@ -53,24 +53,45 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $good = $false }
           if (-not $good) { exit 1 }
 
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        continue-on-error: true      # information only: a scanner outage shouldn't stop a build
+        run: |
+          $mp = Get-ChildItem "C:/ProgramData/Microsoft/Windows Defender/Platform/*/MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+          if (-not $mp) { $mp = Get-Item "C:/Program Files/Windows Defender/MpCmdRun.exe" }
+          & $mp.FullName -SignatureUpdate | Select-Object -Last 2 | Out-Host
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion | Format-List | Out-Host
+          function Scan($label, $path) { Write-Host "== $label"; & $mp.FullName -Scan -ScanType 3 -File $path -DisableRemediation | Out-Host; Write-Host "RESULT $label : exit $LASTEXITCODE (0 = clean, 2 = something found)" }
+          New-Item -ItemType Directory -Force old | Out-Null
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.1.0/MidnightZero-v1.1.0-Windows-x64.zip" -OutFile old/old.zip
+          Expand-Archive old/old.zip old/x
+          Scan "1.1.0 zip" (Resolve-Path old/old.zip).Path
+          Scan "1.1.0 files" (Resolve-Path old/x).Path
+          Scan "new VST3" (Resolve-Path "build/MidnightZero_artefacts/Release/VST3").Path
+          Scan "new standalone" (Resolve-Path "build/MidnightZero_artefacts/Release/Standalone").Path
+          exit 0
+
       - name: Package
         shell: pwsh
         run: |
-          $out = "MidnightZero-Windows"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item -Recurse "build/MidnightZero_artefacts/Release/VST3/Midnight Zero.vst3" $out/
-          Copy-Item "build/MidnightZero_artefacts/Release/Standalone/Midnight Zero.exe" $out/
-          Copy-Item packaging/INSTALL-Windows.txt $out/
-          Copy-Item LICENSE $out/LICENSE.txt
-          Copy-Item THIRD-PARTY-NOTICES.md $out/
-          Copy-Item -Recurse packaging/licenses $out/licenses
-          Copy-Item docs/MidnightZero-User-Manual.pdf $out/
-          Compress-Archive -Path "$out/*" -DestinationPath "$out.zip"
+          # two downloads, so that the plugin can be fetched without the app
+          foreach ($kind in "VST3", "Standalone") {
+            $out = "MidnightZero-Windows-$kind"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            if ($kind -eq "VST3") { Copy-Item -Recurse "build/MidnightZero_artefacts/Release/VST3/Midnight Zero.vst3" $out/ }
+            else { Copy-Item "build/MidnightZero_artefacts/Release/Standalone/Midnight Zero.exe" $out/ }
+            Copy-Item packaging/INSTALL-Windows.txt $out/
+            Copy-Item LICENSE $out/LICENSE.txt
+            Copy-Item THIRD-PARTY-NOTICES.md $out/
+            Copy-Item -Recurse packaging/licenses $out/licenses
+            Copy-Item docs/MidnightZero-User-Manual.pdf $out/
+            Compress-Archive -Path "$out/*" -DestinationPath "$out.zip"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
           name: MidnightZero-Windows
-          path: MidnightZero-Windows.zip
+          path: MidnightZero-Windows-*.zip
 
   linux:
     name: Linux (VST3 + Standalone)
@@ -131,7 +152,8 @@ jobs:
           TAG: ${{ inputs.release_version || github.ref_name }}
         run: |
           tag="${TAG}"
-          mv dist/MidnightZero-Windows.zip "dist/MidnightZero-${tag}-Windows-x64.zip"
+          mv dist/MidnightZero-Windows-VST3.zip "dist/MidnightZero-${tag}-Windows-x64-VST3.zip"
+          mv dist/MidnightZero-Windows-Standalone.zip "dist/MidnightZero-${tag}-Windows-x64-Standalone.zip"
           mv dist/MidnightZero-Linux-x86_64.tar.gz "dist/MidnightZero-${tag}-Linux-x86_64.tar.gz"
           cp docs/MidnightZero-User-Manual.pdf "dist/MidnightZero-${tag}-User-Manual.pdf"
           ls -la dist

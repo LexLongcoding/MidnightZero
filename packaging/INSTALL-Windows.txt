@@ -1,6 +1,8 @@
 MIDNIGHT ZERO - Windows (64-bit)
 ================================
 
+(The plugin and the standalone app are separate downloads.)
+
 VST3 PLUGIN
   1. Copy the whole "Midnight Zero.vst3" folder to:
        C:\Program Files\Common Files\VST3\

@@ -45,8 +45,11 @@ function(mz_setup target)
     endif()
     target_link_libraries(${target} PRIVATE MidnightZeroFonts juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_basics
         PUBLIC juce::juce_recommended_config_flags)
-    if(MSVC)   # GCC 11 crashes in link-time optimization here, and the engine is a single unit anyway
-        target_link_libraries(${target} PUBLIC juce::juce_recommended_lto_flags)
+    # No link-time optimization: GCC 11 crashes in it, the engine is a single unit anyway, and plainly linked
+    # Windows programs are easier for virus scanners to recognize.
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /guard:cf)
+        target_link_options(${target} PRIVATE /guard:cf /CETCOMPAT)
     endif()
 endfunction()
 mz_setup(MidnightZero)
