@@ -82,7 +82,7 @@ void MidnightZeroEditor::Canvas::paint (juce::Graphics& g)
 
 MidnightZeroEditor::MidnightZeroEditor (MidnightZeroProcessor& p) : AudioProcessorEditor (p), proc (p), ctx (p), lcd (ctx), window (ctx), mode (ctx),
     prev ("<", orange, [this] { proc.stepItem (proc.isDrums() ? Library::Kit : Library::Synth, -1); }), next (">", orange, [this] { proc.stepItem (proc.isDrums() ? Library::Kit : Library::Synth, 1); }),
-    save ("SAVE", orange, [this] { const auto k = proc.isDrums() ? Library::Kit : Library::Synth; askName (this, k == Library::Kit ? "SAVE DRUM KIT" : "SAVE PATCH", k == Library::Kit ? proc.kitName : proc.synthName, [this, k] (juce::String n) { const auto r = proc.saveItem (k, n); ctx.setLcd (r.wasOk() ? "SAVED" : r.getErrorMessage().toUpperCase(), orange); }); }),
+    save ("SAVE", orange, [this] { const auto k = proc.isDrums() ? Library::Kit : Library::Synth; askName (this, k == Library::Kit ? "SAVE DRUM KIT" : "SAVE PATCH", k == Library::Kit ? proc.kitName : proc.synthName, [self = juce::Component::SafePointer<MidnightZeroEditor> (this), k] (juce::String n) { if (self == nullptr) return; auto& proc = self->proc; auto& ctx = self->ctx; const auto r = proc.saveItem (k, n); ctx.setLcd (r.wasOk() ? "SAVED" : r.getErrorMessage().toUpperCase(), orange); }); }),
     panic ("PANIC", dim, [this] { proc.synth.allNotesOff(); proc.keyboard.allNotesOff (0); proc.playRequested = false; proc.songPlaying = false; }),
     keys (p.keyboard), bend (true, [this] (float v) { proc.synth.setBend (v * 2 - 1); }), wheel (false, [this] (float v) { proc.synth.setWheel (v); })
 {
@@ -101,7 +101,16 @@ MidnightZeroEditor::MidnightZeroEditor (MidnightZeroProcessor& p) : AudioProcess
     for (int i = 0; i < 16; ++i) hits[(size_t) i] = p.getHitCount (i); learned = p.getLearnCount(); updatePages();
     const float opened = p.uiScale; setResizable (true, true); setResizeLimits (720, 450, 2160, 1350); getConstrainer()->setFixedAspectRatio ((double) designWidth / designHeight); setSize (juce::roundToInt ((float) designWidth * opened), juce::roundToInt ((float) designHeight * opened)); setWantsKeyboardFocus (true); startTimerHz (30);
 }
-MidnightZeroEditor::~MidnightZeroEditor() { stopTimer(); proc.cancelAllLearning(); juce::LookAndFeel::setDefaultLookAndFeel (nullptr); setLookAndFeel (nullptr); }
+MidnightZeroEditor::~MidnightZeroEditor()
+{
+    stopTimer(); proc.cancelAllLearning();
+    // nothing of ours may outlive the window: open menus, and save / rename dialogs still waiting for an answer
+    juce::PopupMenu::dismissAllActiveMenus();
+    for (int i = juce::ModalComponentManager::getInstance()->getNumModalComponents(); --i >= 0;)
+        if (auto* w = dynamic_cast<juce::AlertWindow*> (juce::ModalComponentManager::getInstance()->getModalComponent (i))) { w->setLookAndFeel (nullptr); w->setVisible (false); w->exitModalState (0); }
+    if (&juce::LookAndFeel::getDefaultLookAndFeel() == &lnf) juce::LookAndFeel::setDefaultLookAndFeel (nullptr);   // another open copy may own it now
+    setLookAndFeel (nullptr);
+}
 void MidnightZeroEditor::resized() { const float s = (float) getWidth() / (float) designWidth; canvas.setTransform (juce::AffineTransform::scale (s)); proc.uiScale = s; }
 DecuView* MidnightZeroEditor::current()
 {

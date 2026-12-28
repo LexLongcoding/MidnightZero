@@ -13,7 +13,9 @@ Typefaces::Typefaces()
     bold = load (BinaryData::BarlowSemiCondensedSemiBold_ttf, BinaryData::BarlowSemiCondensedSemiBold_ttfSize);
 }
 static juce::Font make (juce::Typeface::Ptr t, float h) { return juce::Font (juce::FontOptions (t).withHeight (h)); }
-static Typefaces& faces() { static FontKeeper k; return *k; }
+// Never keep these in a static: it would be destroyed while Windows unloads the plug-in, and releasing DirectWrite
+// fonts at that point can lock up the host as it closes. The editor's FontKeeper holds them while it's open.
+static Typefaces faces() { FontKeeper k; return *k; }
 juce::Font logo (float h) { return make (faces().logo, h); }
 juce::Font display (float h, bool strong) { return make (strong ? faces().bold : faces().medium, h * 1.16f).withExtraKerningFactor (.035f); }
 juce::Font mono (float h) { return make (faces().medium, h * 1.1f); }

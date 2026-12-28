@@ -57,4 +57,11 @@ if(MZ_BUILD_TESTS)
     target_sources(MidnightZeroTests PRIVATE Tests/TestMain.cpp)
     mz_setup(MidnightZeroTests)
     target_compile_definitions(MidnightZeroTests PRIVATE JUCE_STANDALONE_APPLICATION=1 JucePlugin_Build_Standalone=0)
+
+    # loads the finished VST3 like a DAW does, then closes it
+    juce_add_console_app(MidnightZeroHostTest PRODUCT_NAME "MidnightZeroHostTest")
+    target_sources(MidnightZeroHostTest PRIVATE Tests/HostTest.cpp)
+    target_compile_features(MidnightZeroHostTest PRIVATE cxx_std_17)
+    target_compile_definitions(MidnightZeroHostTest PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(MidnightZeroHostTest PRIVATE juce::juce_audio_processors juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 endif()

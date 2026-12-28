@@ -29,10 +29,35 @@ jobs:
 
       - name: Configure
         # No -G: CMake picks the newest Visual Studio on the runner (2022, 2026, ...)
-        run: cmake -B build -A x64
+        run: cmake -B build -A x64 -DMZ_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build build --config Release --parallel
+
+      - name: Test
+        shell: pwsh
+        run: |
+          function Close-Test($label, $plugin, $mode) {
+            $exe = Resolve-Path "build/MidnightZeroHostTest_artefacts/Release/MidnightZeroHostTest.exe"
+            $p = Start-Process -FilePath $exe -ArgumentList "`"$plugin`" $mode" -PassThru -NoNewWindow -RedirectStandardOutput out.txt
+            $null = $p.Handle
+            $ended = $p.WaitForExit(90000)
+            Get-Content out.txt
+            if (-not $ended) { $p.Kill(); Write-Host "HUNG  $label $mode"; return $false }
+            Write-Host "exit $($p.ExitCode)  $label $mode"; return ($p.ExitCode -eq 0)
+          }
+          # COMPARE-BEGIN
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.0.0/MidnightZero-v1.0.0-Windows-x64.zip" -OutFile old.zip
+          Expand-Archive old.zip old
+          $old = (Resolve-Path "old/Midnight Zero.vst3").Path
+          foreach ($m in "", "keep") { Close-Test "v1.0.0" $old $m | Out-Null }
+          # COMPARE-END
+          $new = (Resolve-Path "build/MidnightZero_artefacts/Release/VST3/Midnight Zero.vst3").Path
+          $good = $true
+          foreach ($m in "", "keep") { if (-not (Close-Test "this build" $new $m)) { $good = $false } }
+          & "build/MidnightZeroTests_artefacts/Release/MidnightZeroTests.exe" | Out-Host
+          if ($LASTEXITCODE -ne 0) { $good = $false }
+          if (-not $good) { exit 1 }
 
       - name: Package
         shell: pwsh
