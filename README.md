@@ -37,7 +37,7 @@ On Linux, install the packages listed in `.github/workflows/build.yml` first. Th
 
 **Presets** are written in `tools/*.py`. `tools/build_presets.py` renders them, matches their loudness and writes the `Source/Factory*.inc` files.
 
-**Releasing:** in the Actions tab, run *Build Midnight Zero* with a version such as `v1.0.1`. Update `VERSION` and `docs/RELEASE-NOTES.md` first.
+**Releasing:** change `VERSION` and `docs/RELEASE-NOTES.md`, then push to `main`. If the build passes its tests and a Microsoft Defender scan, GitHub publishes that version by itself.
 
 ## License
 Copyright (C) 2026 LexLongcoding. Licensed under the [GNU AGPL v3.0 or later](LICENSE).

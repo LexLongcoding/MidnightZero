@@ -1,21 +1,14 @@
 # Builds MidnightZero on GitHub's machines - no compiler needed on your PC.
 #   * Every push: Windows + Linux builds you can download from the run's "Artifacts".
-#   * To publish a release: Actions tab -> "Build Midnight Zero" -> "Run workflow", type a
-#     version such as v1.0.0 in "Release version", and run. (Pushing a v* tag works too.)
+#   * To publish a release: change VERSION and docs/RELEASE-NOTES.md and push to main. If everything passes and that
+#     version has no release yet, it is tagged and published. ("Run workflow" does the same.)
 name: Build Midnight Zero
 
 on:
   push:
     branches: [ main, master ]
-    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
-    inputs:
-      release_version:
-        description: 'Release version to publish, e.g. v1.0.0 (leave empty for just a test build)'
-        required: false
-        default: ''
-
 
 permissions:
   contents: write   # needed to publish releases on tags
@@ -55,20 +48,31 @@ jobs:
 
       - name: Scan with Microsoft Defender
         shell: pwsh
-        continue-on-error: true      # information only: a scanner outage shouldn't stop a build
         run: |
+          # Uses Microsoft's cloud check too, as home PCs do. A flagged build fails here, so it is never published;
+          # a scanner that doesn't work only gives a warning.
+          try {
+            Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -CloudBlockLevel Default -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -ErrorAction Stop
+          } catch { Write-Host "::warning::Defender settings: $_" }
           $mp = Get-ChildItem "C:/ProgramData/Microsoft/Windows Defender/Platform/*/MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
           if (-not $mp) { $mp = Get-Item "C:/Program Files/Windows Defender/MpCmdRun.exe" }
           & $mp.FullName -SignatureUpdate | Select-Object -Last 2 | Out-Host
-          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion | Format-List | Out-Host
-          function Scan($label, $path) { Write-Host "== $label"; & $mp.FullName -Scan -ScanType 3 -File $path -DisableRemediation | Out-Host; Write-Host "RESULT $label : exit $LASTEXITCODE (0 = clean, 2 = something found)" }
+          & $mp.FullName -ValidateMapsConnection | Out-Host
+          Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent, DisableRealtimeMonitoring, ExclusionPath | Format-List | Out-Host
+          function Scan($label, $path) {
+            $text = & $mp.FullName -Scan -ScanType 3 -File $path -DisableRemediation | Out-String; $code = $LASTEXITCODE
+            Write-Host $text; Write-Host "RESULT $label : exit $code"; return ($text -match "Threat\s+:")
+          }
+          # 1.1.0 was flagged on a home PC, so it shows whether this scan sees what a home PC sees
           New-Item -ItemType Directory -Force old | Out-Null
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.1.0/MidnightZero-v1.1.0-Windows-x64.zip" -OutFile old/old.zip
-          Expand-Archive old/old.zip old/x
-          Scan "1.1.0 zip" (Resolve-Path old/old.zip).Path
-          Scan "1.1.0 files" (Resolve-Path old/x).Path
-          Scan "new VST3" (Resolve-Path "build/MidnightZero_artefacts/Release/VST3").Path
-          Scan "new standalone" (Resolve-Path "build/MidnightZero_artefacts/Release/Standalone").Path
+          try {
+            Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.1.0/MidnightZero-v1.1.0-Windows-x64.zip" -OutFile old/old.zip
+            Expand-Archive old/old.zip old/x; Scan "1.1.0" (Resolve-Path old).Path | Out-Null
+          } catch { Write-Host "RESULT 1.1.0 : blocked on download: $_" }
+          $bad = $false
+          foreach ($k in "VST3", "Standalone") { if (Scan "new $k" (Resolve-Path "build/MidnightZero_artefacts/Release/$k").Path) { $bad = $true } }
+          Get-MpThreatDetection | Select-Object ThreatID, Resources | Format-List | Out-Host
+          if ($bad) { Write-Host "::error::Microsoft Defender flags this build"; exit 1 }
           exit 0
 
       - name: Package
@@ -136,9 +140,12 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '')
+    # Pushing main with a VERSION that has no release yet tags the commit and publishes it.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [ windows, linux ]
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
@@ -146,22 +153,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+          pattern: MidnightZero-[WL]*
 
-      - name: Name the downloads after the version
-        env:
-          TAG: ${{ inputs.release_version || github.ref_name }}
-        run: |
-          tag="${TAG}"
-          mv dist/MidnightZero-Windows-VST3.zip "dist/MidnightZero-${tag}-Windows-x64-VST3.zip"
-          mv dist/MidnightZero-Windows-Standalone.zip "dist/MidnightZero-${tag}-Windows-x64-Standalone.zip"
-          mv dist/MidnightZero-Linux-x86_64.tar.gz "dist/MidnightZero-${tag}-Linux-x86_64.tar.gz"
-          cp docs/MidnightZero-User-Manual.pdf "dist/MidnightZero-${tag}-User-Manual.pdf"
-          ls -la dist
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.release_version || github.ref_name }}
-          target_commitish: ${{ github.sha }}
-          name: Midnight Zero ${{ inputs.release_version || github.ref_name }}
-          body_path: docs/RELEASE-NOTES.md
-          files: dist/*
+      - run: |
+          TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published."; exit 0; fi
+          mkdir out
+          for f in MidnightZero-Windows-VST3.zip=Windows-x64-VST3.zip MidnightZero-Windows-Standalone.zip=Windows-x64-Standalone.zip MidnightZero-Linux-x86_64.tar.gz=Linux-x86_64.tar.gz; do mv "dist/${f%%=*}" "out/MidnightZero-$TAG-${f#*=}"; done
+          cp docs/MidnightZero-User-Manual.pdf "out/MidnightZero-$TAG-User-Manual.pdf"
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Midnight Zero $TAG" --notes-file docs/RELEASE-NOTES.md --latest
