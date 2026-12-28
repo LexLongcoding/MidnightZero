@@ -82,7 +82,7 @@ void MidnightZeroEditor::Canvas::paint (juce::Graphics& g)
 
 MidnightZeroEditor::MidnightZeroEditor (MidnightZeroProcessor& p) : AudioProcessorEditor (p), proc (p), ctx (p), lcd (ctx), window (ctx), mode (ctx),
     prev ("<", orange, [this] { proc.stepItem (proc.isDrums() ? Library::Kit : Library::Synth, -1); }), next (">", orange, [this] { proc.stepItem (proc.isDrums() ? Library::Kit : Library::Synth, 1); }),
-    save ("SAVE", orange, [this] { const auto k = proc.isDrums() ? Library::Kit : Library::Synth; askName (this, k == Library::Kit ? "SAVE DRUM KIT" : "SAVE PATCH", k == Library::Kit ? proc.kitName : proc.synthName, [self = juce::Component::SafePointer<MidnightZeroEditor> (this), k] (juce::String n) { if (self == nullptr) return; auto& proc = self->proc; auto& ctx = self->ctx; const auto r = proc.saveItem (k, n); ctx.setLcd (r.wasOk() ? "SAVED" : r.getErrorMessage().toUpperCase(), orange); }); }),
+    save ("SAVE", orange, [this] { const juce::Component::SafePointer<MidnightZeroEditor> me (this); const auto k = proc.isDrums() ? Library::Kit : Library::Synth; askName (this, k == Library::Kit ? "SAVE DRUM KIT" : "SAVE PATCH", k == Library::Kit ? proc.kitName : proc.synthName, [self = me, k] (juce::String n) { if (self == nullptr) return; auto& proc = self->proc; auto& ctx = self->ctx; const auto r = proc.saveItem (k, n); ctx.setLcd (r.wasOk() ? "SAVED" : r.getErrorMessage().toUpperCase(), orange); }); }),
     panic ("PANIC", dim, [this] { proc.synth.allNotesOff(); proc.keyboard.allNotesOff (0); proc.playRequested = false; proc.songPlaying = false; }),
     keys (p.keyboard), bend (true, [this] (float v) { proc.synth.setBend (v * 2 - 1); }), wheel (false, [this] (float v) { proc.synth.setWheel (v); })
 {
