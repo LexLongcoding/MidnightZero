@@ -127,7 +127,8 @@ void MidnightZeroEditor::updatePages()
 }
 void MidnightZeroEditor::timerCallback()
 {
-    if (proc.isDrums() != drums) { proc.keyboard.allNotesOff (0); updatePages(); } for (auto& f : front) if (f->isVisible()) f->poll(); lcd.tick(); window.tick(); mode.tick(); auto* v = current(); v->tick();
+    if (proc.isDrums() != drums) { proc.keyboard.allNotesOff (0); updatePages(); } for (auto& f : front) if (f->isVisible()) f->poll(); lcd.tick(); if (++ticks & 1) window.tick();   // 15 times a second is plenty, and leaves the host's own window room
+    mode.tick(); auto* v = current(); v->tick();
     if (drums) for (int i = 0; i < 16; ++i) if (const int h = proc.getHitCount (i); h != hits[(size_t) i]) { hits[(size_t) i] = h; v->flashPad (i); }
     if (const int l = proc.getLearnCount(); l != learned) { learned = l; lcd.show ("LEARNED", false); v->refreshNotes(); }
     juce::MemoryBlock mb; if (proc.takeSysex (mb)) { juce::String first; const int n = proc.library.importSyx (mb.getData(), mb.getSize(), {}, first); if (n > 0) { ++proc.libraryChanged; lcd.show (juce::String (n) + " DX7 VOICE" + (n > 1 ? "S" : "") + " RECEIVED: " + first.toUpperCase(), false); const auto& it = proc.library.items (Library::Synth); for (size_t i = 0; i < it.size(); ++i) if (it[i].dxIndex == 0 && it[i].name == first) { proc.loadItem (Library::Synth, (int) i); break; } } }

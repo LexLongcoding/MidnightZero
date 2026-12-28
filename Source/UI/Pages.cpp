@@ -206,7 +206,7 @@ MotionPage::MotionPage (UiContext& c) : WidgetPage (c), peg (c, S_PR1, S_PL1, tr
     box (16, 284, 700, 328, "PITCH ENVELOPE", green); peg.setBounds (32, 326, 668, 150); addAndMakeVisible (peg); for (int i = 0; i < 4; ++i) { add<Knob> (S_PR1 + i, 36 + i * 82, 488, 76, 96, {}, "RATE " + juce::String (i + 1)); add<Knob> (S_PL1 + i, 372 + i * 82, 488, 76, 96, {}, "LEVEL " + juce::String (i + 1)); }
     box (728, 284, 696, 328, "MODULATION", orange); for (int m = 0; m < kMatrixSlots; ++m) { const int b = S_MATRIX + m * 3, y = 330 + m * 45; auto used = [this, b] { return ctx.proc.value (b) > .5f && ctx.proc.value (b + 1) > .5f; }; add<Choice> (b, 776, y + 4, 190, 30); add<Choice> (b + 1, 1010, y + 4, 190, 30); add<Knob> (b + 2, 1228, y - 6, 60, 54, used, " "); }
 }
-void MotionPage::tick() { WidgetPage::tick(); peg.poll(); repaint (1300, 326, 110, 280); }
+void MotionPage::tick() { WidgetPage::tick(); peg.poll(); float s = 0; for (int i = 0; i < kMatrixSlots * 3; ++i) s = s * 1.37f + ctx.proc.value (S_MATRIX + i); if (s != sig) { sig = s; repaint (1300, 326, 110, 280); } }
 void MotionPage::paint (juce::Graphics& g)
 {
     WidgetPage::paint (g); g.setFont (mono (13.f)); g.setColour (dim); g.drawFittedText ("Tremolo needs AMP MOD turned up on the operators it should reach.", 200, 186, 480, 40, juce::Justification::topLeft, 2); g.drawFittedText ("Send LFO 2 anywhere from the modulation list below: the cutoff, the pan, the FM amount, or odd operators against even ones.", 752, 186, 640, 40, juce::Justification::topLeft, 2);

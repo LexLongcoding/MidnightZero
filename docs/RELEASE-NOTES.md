@@ -2,6 +2,11 @@
 
 ![Midnight Zero](https://raw.githubusercontent.com/LexLongcoding/MidnightZero/main/docs/images/1-operators.png)
 
+## New in 1.0.1
+- Fixed a fault in how the plugin shut down that could stop Cubase (or another DAW) from closing
+- Open menus and save dialogs now close with the plugin window
+- The window redraws less often, which is easier on the DAW
+
 ## What's inside
 - **Loads DX7 patches:** drag in .syx banks or single voices, or receive a dump from the hardware
 - **250 synth patches:** classic e-pianos, basses, brass and bells, plus pads, leads, synthwave, darkwave, cyberwave and cinematic sounds

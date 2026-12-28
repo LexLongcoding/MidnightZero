@@ -42,16 +42,10 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList "`"$plugin`" $mode" -PassThru -NoNewWindow -RedirectStandardOutput out.txt
             $null = $p.Handle
             $ended = $p.WaitForExit(90000)
-            Get-Content out.txt
+            Get-Content out.txt | Out-Host   # not part of the result
             if (-not $ended) { $p.Kill(); Write-Host "HUNG  $label $mode"; return $false }
-            Write-Host "exit $($p.ExitCode)  $label $mode"; return ($p.ExitCode -eq 0)
+            Write-Host "exit $($p.ExitCode)  $label $mode"; return ($p.ExitCode -eq 0 -and (Select-String -Quiet "^done" out.txt))
           }
-          # COMPARE-BEGIN
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.0.0/MidnightZero-v1.0.0-Windows-x64.zip" -OutFile old.zip
-          Expand-Archive old.zip old
-          $old = (Resolve-Path "old/Midnight Zero.vst3").Path
-          foreach ($m in "", "keep") { Close-Test "v1.0.0" $old $m | Out-Null }
-          # COMPARE-END
           $new = (Resolve-Path "build/MidnightZero_artefacts/Release/VST3/Midnight Zero.vst3").Path
           $good = $true
           foreach ($m in "", "keep") { if (-not (Close-Test "this build" $new $m)) { $good = $false } }

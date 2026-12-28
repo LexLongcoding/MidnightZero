@@ -38,7 +38,7 @@ private:
     AlgorithmGraph graph; EnvGraph env; std::vector<std::pair<ParamWidget*, int>> perOp; std::array<Fader*, 8> faders {}; int sel = 0; juce::String freq[8]; PushKey prev, next, pick; juce::String algoText; int waveShown = -1;
 };
 class TonePage : public WidgetPage { public: explicit TonePage (UiContext&); void paint (juce::Graphics&) override; void tick() override; private: float sig = 0; };
-class MotionPage : public WidgetPage { public: explicit MotionPage (UiContext&); void paint (juce::Graphics&) override; void tick() override; private: EnvGraph peg; };
+class MotionPage : public WidgetPage { public: explicit MotionPage (UiContext&); void paint (juce::Graphics&) override; void tick() override; private: EnvGraph peg; float sig = -1; };
 class ArpPage : public WidgetPage { public: explicit ArpPage (UiContext&); void paint (juce::Graphics&) override; void tick() override; void mouseDown (const juce::MouseEvent&) override; void mouseDrag (const juce::MouseEvent&) override; void mouseUp (const juce::MouseEvent&) override;
     private: juce::Rectangle<float> step (int) const; void edit (juce::Point<float>); int led = -2, dragStep = -1; float dragVal = 0, sig = 0; juce::Point<float> down; bool wasOn = false, moved = false; };
 class FxPage : public WidgetPage { public: FxPage (UiContext&, int base); };
