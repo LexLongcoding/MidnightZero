@@ -2,7 +2,10 @@
 
 ![Midnight Zero](https://raw.githubusercontent.com/LexLongcoding/MidnightZero/main/docs/images/1-operators.png)
 
-## New in 1.0.1
+## New in 1.1.0
+- **LINK button on the envelope:** all eight operators share one curve and move together
+
+## Fixed in 1.0.1
 - Fixed a fault in how the plugin shut down that could stop Cubase (or another DAW) from closing
 - Open menus and save dialogs now close with the plugin window
 - The window redraws less often, which is easier on the DAW

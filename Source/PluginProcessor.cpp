@@ -128,6 +128,17 @@ std::map<int, float> MidnightZeroProcessor::collect (Library::Kind k, int p) con
     return v;
 }
 
+bool MidnightZeroProcessor::envelopesMatch() const
+{
+    for (int o = 1; o < 8; ++o) for (int i = 0; i < 4; ++i) if (std::abs (value (op (o, O_R1 + i)) - value (op (0, O_R1 + i))) > .4f || std::abs (value (op (o, O_L1 + i)) - value (op (0, O_L1 + i))) > .4f) return false;
+    return true;
+}
+void MidnightZeroProcessor::linkEnvelopes (bool on, int from)
+{
+    if (on) for (int o = 0; o < 8; ++o) if (o != from) for (int i = 0; i < 4; ++i) for (int f : { O_R1 + i, O_L1 + i }) if (const float v = value (op (from, f)); v != value (op (o, f))) setValue (op (o, f), v);
+    envLink = on; markStateChanged();
+}
+
 void MidnightZeroProcessor::loadItem (Library::Kind k, int index, int p)
 {
     const auto& list = library.items (k);
@@ -143,7 +154,7 @@ void MidnightZeroProcessor::loadItem (Library::Kind k, int index, int p)
     {
         if (k == Library::Synth) killNext = true;
         apply (v);
-        if (k == Library::Synth) { synthName = item.name; synthCategory = item.category; synthSnapshot = collect (k); }
+        if (k == Library::Synth) { envLink = envLink && envelopesMatch(); synthName = item.name; synthCategory = item.category; synthSnapshot = collect (k); }
         else { kitName = item.name; kitCategory = item.category; kitSnapshot = collect (k); for (auto& n : voiceName) n.clear(); }
     }
     ++libraryChanged; markStateChanged();
@@ -174,7 +185,7 @@ juce::Result MidnightZeroProcessor::saveItem (Library::Kind k, const juce::Strin
 void MidnightZeroProcessor::initItem (Library::Kind k)
 {
     std::map<int, float> v; for (int i = 0; i < kNumParams; ++i) if (k == Library::Synth ? isSynthPatchParam (i) : isKitParam (i)) v[i] = specs()[(size_t) i].def;
-    apply (v);
+    apply (v); if (k == Library::Synth) envLink = envLink && envelopesMatch();
     (k == Library::Synth ? synthName : kitName) = k == Library::Synth ? "Init Patch" : "Init Kit"; (k == Library::Synth ? synthCategory : kitCategory) = "Init";
     (k == Library::Synth ? synthSnapshot : kitSnapshot) = collect (k); ++libraryChanged;
 }
@@ -249,7 +260,7 @@ void MidnightZeroProcessor::handleMidi (const juce::MidiMessage& m, int, bool dr
         if (cc < 120)
         {
             if (const int a = learnCc.exchange (-1); a >= 0) { clearCcForParam (a); ccMap[(size_t) cc].store (a); ++learnCount; }
-            if (const int p = ccMap[(size_t) cc].load(); p >= 0) { params[(size_t) p]->setValueNotifyingHost ((float) v / 127.f); return; }
+            if (const int p = ccMap[(size_t) cc].load(); p >= 0) { edit (p, (float) v / 127.f); return; }
         }
         if (cc == 1) synth.setWheel ((float) v / 127.f);
         if (cc == 64) synth.setSustain (v >= 64);
@@ -431,7 +442,7 @@ void MidnightZeroProcessor::getStateInformation (juce::MemoryBlock& out)
     s.setProperty ("synthName", synthName, nullptr); s.setProperty ("synthCat", synthCategory, nullptr); s.setProperty ("kitName", kitName, nullptr); s.setProperty ("kitCat", kitCategory, nullptr);
     s.setProperty ("synthMod", modified (Library::Synth), nullptr); s.setProperty ("kitMod", modified (Library::Kit), nullptr);
     s.setProperty ("patternSetName", patternSetName, nullptr); s.setProperty ("patternSetModified", patternsModified(), nullptr);
-    s.setProperty ("page0", uiPage[0], nullptr); s.setProperty ("page1", uiPage[1], nullptr); s.setProperty ("uiBar", uiBar, nullptr); s.setProperty ("uiScale", uiScale, nullptr);
+    s.setProperty ("envLink", envLink.load(), nullptr); s.setProperty ("page0", uiPage[0], nullptr); s.setProperty ("page1", uiPage[1], nullptr); s.setProperty ("uiBar", uiBar, nullptr); s.setProperty ("uiScale", uiScale, nullptr);
     s.appendChild (patternsToTree(), nullptr);
     if (auto x = s.createXml()) copyXmlToBinary (*x, out);
 }
@@ -448,7 +459,7 @@ void MidnightZeroProcessor::setStateInformation (const void* data, int size)
     auto seq = s.getChildWithName ("Sequencer"); patternsFromTree (seq); if (seq.isValid()) s.removeChild (seq, nullptr);
     patternSetName = s.getProperty ("patternSetName").toString(); markPatternsSaved(); patternsForcedModified = (bool) s.getProperty ("patternSetModified", false);
     synthName = s.getProperty ("synthName", "Init Patch").toString(); synthCategory = s.getProperty ("synthCat").toString(); kitName = s.getProperty ("kitName", "Init Kit").toString(); kitCategory = s.getProperty ("kitCat").toString();
-    uiPage[0] = juce::jlimit (0, 5, (int) s.getProperty ("page0", 0)); uiPage[1] = juce::jlimit (0, 4, (int) s.getProperty ("page1", 0)); uiBar = juce::jlimit (0, 3, (int) s.getProperty ("uiBar", 0)); uiScale = juce::jlimit (.5f, 1.5f, (float) s.getProperty ("uiScale", .8f));
+    envLink = (bool) s.getProperty ("envLink", false); uiPage[0] = juce::jlimit (0, 5, (int) s.getProperty ("page0", 0)); uiPage[1] = juce::jlimit (0, 4, (int) s.getProperty ("page1", 0)); uiBar = juce::jlimit (0, 3, (int) s.getProperty ("uiBar", 0)); uiScale = juce::jlimit (.5f, 1.5f, (float) s.getProperty ("uiScale", .8f));
     const bool sm = s.getProperty ("synthMod", false), km = s.getProperty ("kitMod", false);
     apvts.replaceState (s); snapNext = true;
     synthSnapshot = collect (Library::Synth); kitSnapshot = collect (Library::Kit);

@@ -58,7 +58,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override { down = false; repaint(); if (action && getLocalBounds().contains (e.getPosition())) action(); }
     void mouseEnter (const juce::MouseEvent&) override { hot = true; repaint(); } void mouseExit (const juce::MouseEvent&) override { hot = false; repaint(); }
     void setLit (bool l) { if (l != lit) { lit = l; repaint(); } } void setLabel (const juce::String& t) { if (t != label) { label = t; repaint(); } }
-    juce::String label, big; juce::Colour colour; std::function<void()> action; float fontSize = 14.f;
+    juce::String label, big; juce::Colour colour; std::function<void()> action; float fontSize = 14.f; bool chain = false;
 private: bool lit = false, hot = false, down = false;
 };
 

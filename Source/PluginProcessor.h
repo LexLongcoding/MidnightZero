@@ -49,6 +49,14 @@ public:
     float value (int i) const { return raw[(size_t) i]->load (std::memory_order_relaxed); }
     void setValue (int i, float plain, bool gesture = true);
 
+    // ---- edits made by hand. With the envelopes linked, an envelope rate or level moves on all eight operators together.
+    std::atomic<bool> envLink { false };
+    void beginEdit (int i) { linked (i, [this] (int k) { params[(size_t) k]->beginChangeGesture(); }); }
+    void edit (int i, float v01) { linked (i, [this, v01] (int k) { params[(size_t) k]->setValueNotifyingHost (v01); }); }
+    void endEdit (int i) { linked (i, [this] (int k) { params[(size_t) k]->endChangeGesture(); }); }
+    void linkEnvelopes (bool on, int fromOp);                // on: every operator takes fromOp's envelope
+    bool envelopesMatch() const;
+
     // ---- library (message thread)
     Library library;
     void loadItem (Library::Kind, int index, int pad = 0);
@@ -129,6 +137,12 @@ public:
     int uiPage[2] { 0, 0 }, uiBar = 0, uiOp = 0, uiPad = 0; float uiScale = .8f;
 
 private:
+    template <typename F> void linked (int i, F&& f)
+    {
+        const int size = mz::op (1, 0) - mz::op (0, 0), at = i - mz::op (0, 0), field = at >= 0 && at < 8 * size ? at % size : -1;
+        const bool envelope = (field >= mz::O_R1 && field < mz::O_R1 + 4) || (field >= mz::O_L1 && field < mz::O_L1 + 4);
+        if (envelope && envLink.load()) for (int o = 0; o < 8; ++o) f (mz::op (o, field)); else f (i);
+    }
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void smooth (bool snap);
     void apply (const std::map<int, float>&, int pad = -1);

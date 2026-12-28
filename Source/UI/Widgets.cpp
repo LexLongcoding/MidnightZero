@@ -11,24 +11,24 @@ void ParamWidget::poll()
     if (std::abs (v - last) > 1e-5f || a != lastActive) { last = v; lastActive = a; repaint(); }
 }
 void ParamWidget::announce() { if (ctx.setLcd) ctx.setLcd (juce::String (spec().name).toUpperCase() + "  " + valueString(), orange); }
-void ParamWidget::set01 (float v) { v = juce::jlimit (0.f, 1.f, v); const float q = prm()->convertTo0to1 (prm()->convertFrom0to1 (v)); prm()->setValueNotifyingHost (q); last = -1e9f; repaint(); announce(); }
+void ParamWidget::set01 (float v) { v = juce::jlimit (0.f, 1.f, v); const float q = prm()->convertTo0to1 (prm()->convertFrom0to1 (v)); ctx.proc.edit (index, q); last = -1e9f; repaint(); announce(); }
 void ParamWidget::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) { showMenu(); return; }
-    dragging = true; dragStart = prm()->getValue(); prm()->beginChangeGesture(); e.source.enableUnboundedMouseMovement (true); announce(); repaint();
+    dragging = true; dragStart = prm()->getValue(); ctx.proc.beginEdit (index); e.source.enableUnboundedMouseMovement (true); announce(); repaint();
 }
 void ParamWidget::mouseDrag (const juce::MouseEvent& e)
 {
     if (! dragging) return;
     const float d = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()); set01 (dragStart + d / (e.mods.isShiftDown() ? 1400.f : 210.f));
 }
-void ParamWidget::mouseUp (const juce::MouseEvent&) { if (dragging) { dragging = false; prm()->endChangeGesture(); repaint(); } }
-void ParamWidget::mouseDoubleClick (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) return; prm()->beginChangeGesture(); set01 (prm()->getDefaultValue()); prm()->endChangeGesture(); }
+void ParamWidget::mouseUp (const juce::MouseEvent&) { if (dragging) { dragging = false; ctx.proc.endEdit (index); repaint(); } }
+void ParamWidget::mouseDoubleClick (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) return; ctx.proc.beginEdit (index); set01 (prm()->getDefaultValue()); ctx.proc.endEdit (index); }
 void ParamWidget::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     const auto& s = spec(); const bool stepped = s.unit == mz::Unit::Integer || s.unit == mz::Unit::Choice || s.unit == mz::Unit::Toggle;
     const float dir = (w.deltaY >= 0 ? 1.f : -1.f) * (w.isReversed ? -1.f : 1.f);
-    prm()->beginChangeGesture(); set01 (stepped ? prm()->convertTo0to1 (juce::jlimit (s.min, s.max, prm()->convertFrom0to1 (prm()->getValue()) + dir)) : prm()->getValue() + dir * (e.mods.isShiftDown() ? .002f : .02f)); prm()->endChangeGesture();
+    ctx.proc.beginEdit (index); set01 (stepped ? prm()->convertTo0to1 (juce::jlimit (s.min, s.max, prm()->convertFrom0to1 (prm()->getValue()) + dir)) : prm()->getValue() + dir * (e.mods.isShiftDown() ? .002f : .02f)); ctx.proc.endEdit (index);
 }
 void ParamWidget::showMenu()
 {
@@ -38,14 +38,14 @@ void ParamWidget::showMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<ParamWidget> (this)] (int r)
     {
         if (safe == nullptr) return; auto& c = safe->ctx; const int p = safe->index;
-        if (r == 2) { safe->prm()->beginChangeGesture(); safe->set01 (safe->prm()->getDefaultValue()); safe->prm()->endChangeGesture(); }
+        if (r == 2) { safe->ctx.proc.beginEdit (safe->index); safe->set01 (safe->prm()->getDefaultValue()); safe->ctx.proc.endEdit (safe->index); }
         if (r == 3) { c.proc.armCcLearn (p); c.setLcd ("MOVE A KNOB ON YOUR CONTROLLER", learn); }
         if (r == 4) c.proc.clearCcForParam (p);
         if (r == 1)
         {
             auto* w = new juce::AlertWindow (safe->spec().name, "New value:", juce::MessageBoxIconType::NoIcon, safe->getTopLevelComponent()); w->addTextEditor ("v", safe->valueString());
             w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey)); w->addButton ("CANCEL", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int ok) { if (ok == 1 && safe != nullptr) { auto* q = safe->prm(); q->beginChangeGesture(); safe->set01 (q->getValueForText (w->getTextEditorContents ("v"))); q->endChangeGesture(); } }), true);
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int ok) { if (ok == 1 && safe != nullptr) { auto* q = safe->prm(); safe->ctx.proc.beginEdit (safe->index); safe->set01 (q->getValueForText (w->getTextEditorContents ("v"))); safe->ctx.proc.endEdit (safe->index); } }), true);
         }
     });
 }
@@ -63,7 +63,7 @@ void Toggle::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (2.f); const bool v = prm()->getValue() > .5f; Theme::key (g, r, v, hot, false, colour);
     g.setColour (v ? juce::Colours::white : text.withAlpha (.75f)); g.setFont (display (juce::jmin (13.f, r.getHeight() * .5f), true)); g.drawFittedText (labelText.isNotEmpty() ? labelText : juce::String (spec().label), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, .7f);
 }
-void Toggle::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { showMenu(); return; } prm()->beginChangeGesture(); set01 (prm()->getValue() > .5f ? 0.f : 1.f); prm()->endChangeGesture(); }
+void Toggle::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { showMenu(); return; } ctx.proc.beginEdit (index); set01 (prm()->getValue() > .5f ? 0.f : 1.f); ctx.proc.endEdit (index); }
 void Choice::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat(); if (r.getHeight() > 34) { auto lab = r.removeFromTop (15); g.setColour (text.withAlpha (.7f)); g.setFont (display (11.f)); g.drawText (labelText.isNotEmpty() ? labelText : juce::String (spec().label), lab, juce::Justification::centredLeft); }
@@ -76,7 +76,7 @@ void Choice::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) { showMenu(); return; }
     juce::PopupMenu m; const auto& c = *spec().choices; const int now = juce::roundToInt (prm()->convertFrom0to1 (prm()->getValue()));
     for (size_t i = 0; i < c.size(); ++i) m.addItem ((int) i + 1, c[i], true, (int) i == now);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<Choice> (this)] (int r) { if (safe != nullptr && r > 0) { safe->prm()->beginChangeGesture(); safe->set01 (safe->prm()->convertTo0to1 ((float) (r - 1))); safe->prm()->endChangeGesture(); } });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<Choice> (this)] (int r) { if (safe != nullptr && r > 0) { safe->ctx.proc.beginEdit (safe->index); safe->set01 (safe->prm()->convertTo0to1 ((float) (r - 1))); safe->ctx.proc.endEdit (safe->index); } });
 }
 void Fader::paint (juce::Graphics& g)
 {
@@ -87,12 +87,17 @@ void Fader::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha (hot ? .9f : .6f)); g.fillRect (f.getX(), f.getBottom() - h - 1, f.getWidth(), 2.f); g.setColour (line); g.drawRoundedRectangle (t.reduced (.5f), 4, 1);
 }
 void Fader::fromY (float y) { set01 (1.f - (y - 5.f) / ((float) getHeight() - 10.f)); }
-void Fader::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { showMenu(); return; } dragging = true; prm()->beginChangeGesture(); fromY (e.position.y); }
+void Fader::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { showMenu(); return; } dragging = true; ctx.proc.beginEdit (index); fromY (e.position.y); }
 void Fader::mouseDrag (const juce::MouseEvent& e) { if (dragging) fromY (e.position.y); }
 void PushKey::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (2.f); key (g, r, lit, hot, down, colour); g.setColour (lit ? juce::Colours::white : hot ? text : text.withAlpha (.8f));
     if (big.isNotEmpty()) { g.setFont (display (17.f, true)); g.drawText (big, r.withTrimmedBottom (r.getHeight() * .36f), juce::Justification::centredBottom); g.setFont (display (10.5f, true)); g.setColour ((lit ? juce::Colours::white : dim).withAlpha (.95f)); g.drawText (label, r.withTrimmedTop (r.getHeight() * .60f), juce::Justification::centredTop); }
+    else if (chain)
+    {
+        const auto c = juce::Point<float> (r.getX() + 19, r.getCentreY()); juce::Path p; for (float x : { -4.4f, 4.4f }) p.addRoundedRectangle (x - 5.6f, -3.3f, 11.2f, 6.6f, 3.3f);
+        g.strokePath (p, juce::PathStrokeType (1.7f), juce::AffineTransform::rotation (-.6f).translated (c)); g.setFont (display (fontSize, true)); g.drawFittedText (label, r.toNearestInt().withTrimmedLeft (33).withTrimmedRight (4), juce::Justification::centredLeft, 1, .7f);
+    }
     else { g.setFont (display (fontSize, true)); g.drawFittedText (label, r.toNearestInt().reduced (4, 0), juce::Justification::centred, 1, .7f); }
 }
 

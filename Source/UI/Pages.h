@@ -35,7 +35,7 @@ public:
     explicit OpsPage (UiContext&); void paint (juce::Graphics&) override; void tick() override; void select (int op); void mouseDown (const juce::MouseEvent&) override;
 private:
     juce::Rectangle<int> tab (int o) const { return { 514 + o * 112, 14, 106, 84 }; }
-    AlgorithmGraph graph; EnvGraph env; std::vector<std::pair<ParamWidget*, int>> perOp; std::array<Fader*, 8> faders {}; int sel = 0; juce::String freq[8]; PushKey prev, next, pick; juce::String algoText; int waveShown = -1;
+    AlgorithmGraph graph; EnvGraph env; std::vector<std::pair<ParamWidget*, int>> perOp; std::array<Fader*, 8> faders {}; int sel = 0; juce::String freq[8]; PushKey prev, next, pick, link; juce::String algoText; int waveShown = -1;
 };
 class TonePage : public WidgetPage { public: explicit TonePage (UiContext&); void paint (juce::Graphics&) override; void tick() override; private: float sig = 0; };
 class MotionPage : public WidgetPage { public: explicit MotionPage (UiContext&); void paint (juce::Graphics&) override; void tick() override; private: EnvGraph peg; float sig = -1; };

@@ -34,15 +34,15 @@ void EnvGraph::paint (juce::Graphics& g)
 }
 int EnvGraph::nearest (juce::Point<float> m) const { const auto p = points(); const int idx[4] = { 1, 2, 3, 5 }; int b = -1; float d = 22; for (int i = 0; i < 4; ++i) if (const float q = m.getDistanceFrom (p[(size_t) idx[i]]); q < d) { d = q; b = i; } return b; }
 void EnvGraph::mouseMove (const juce::MouseEvent& e) { const int h = nearest (e.position); if (h != hover) { hover = h; repaint(); } }
-void EnvGraph::mouseDown (const juce::MouseEvent& e) { drag = nearest (e.position); if (drag < 0) return; r0 = ctx.proc.value (r1 + drag); lv0 = ctx.proc.value (l1 + drag); ctx.proc.param (r1 + drag)->beginChangeGesture(); ctx.proc.param (l1 + drag)->beginChangeGesture(); }
+void EnvGraph::mouseDown (const juce::MouseEvent& e) { drag = nearest (e.position); if (drag < 0) return; r0 = ctx.proc.value (r1 + drag); lv0 = ctx.proc.value (l1 + drag); ctx.proc.beginEdit (r1 + drag); ctx.proc.beginEdit (l1 + drag); }
 void EnvGraph::mouseDrag (const juce::MouseEvent& e)
 {
     if (drag < 0) return; const float h = (float) getHeight() - 28, w = ((float) getWidth() - 28) * .2f;
     const float r = juce::jlimit (0.f, 99.f, r0 - (float) e.getDistanceFromDragStartX() / w * 99.f), l = juce::jlimit (0.f, 99.f, lv0 - (float) e.getDistanceFromDragStartY() / h * 99.f);
-    ctx.proc.setValue (r1 + drag, std::round (r), false); ctx.proc.setValue (l1 + drag, std::round (l), false);
+    ctx.proc.edit (r1 + drag, ctx.proc.param (r1 + drag)->convertTo0to1 (std::round (r))); ctx.proc.edit (l1 + drag, ctx.proc.param (l1 + drag)->convertTo0to1 (std::round (l)));
     ctx.setLcd ("RATE " + juce::String (drag + 1) + "  " + juce::String (juce::roundToInt (r)) + "    LEVEL " + juce::String (drag + 1) + "  " + juce::String (juce::roundToInt (l)), orange); repaint();
 }
-void EnvGraph::mouseUp (const juce::MouseEvent&) { if (drag >= 0) { ctx.proc.param (r1 + drag)->endChangeGesture(); ctx.proc.param (l1 + drag)->endChangeGesture(); drag = -1; repaint(); } }
+void EnvGraph::mouseUp (const juce::MouseEvent&) { if (drag >= 0) { ctx.proc.endEdit (r1 + drag); ctx.proc.endEdit (l1 + drag); drag = -1; repaint(); } }
 
 //============================================================================== algorithm
 AlgorithmGraph::AlgorithmGraph (UiContext& c) : ctx (c) { setTooltip ("Drag from one operator to another to connect or disconnect them. Click to edit, right-click for more."); }
@@ -127,6 +127,11 @@ OpsPage::OpsPage (UiContext& c) : WidgetPage (c), graph (c), env (c, op (0, O_R1
         m.addSubMenu ("Classic 6-operator (1-32)", a); m.addSubMenu ("Eight operators (33-" + juce::String ((int) algorithms().size()) + ")", b);
         const juce::Component::SafePointer<OpsPage> self (this);   // named first: MSVC mis-reads "this" in a nested capture
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pick), [safe = self] (int r) { if (safe != nullptr && r > 0) safe->ctx.proc.applyRouting (r - 1); });
+    }),
+    link ("LINK", green, [this]
+    {
+        const bool on = ! ctx.proc.envLink.load(); ctx.proc.linkEnvelopes (on, sel);
+        ctx.setLcd (on ? "ENVELOPES LINKED: ALL 8 FOLLOW OP " + juce::String (sel + 1) : juce::String ("ENVELOPES UNLINKED"), orange);
     })
 {
     box (16, 6, 476, 606, "ALGORITHM", orange);
@@ -138,7 +143,7 @@ OpsPage::OpsPage (UiContext& c) : WidgetPage (c), graph (c), env (c, op (0, O_R1
     current = cyan; per (add<Knob> (op (0, O_COARSE), 530, 118, 72, 88, opOn), O_COARSE); per (add<Knob> (op (0, O_FINE), 610, 118, 72, 88, opOn), O_FINE); per (add<Knob> (op (0, O_DETUNE), 690, 118, 72, 88, opOn), O_DETUNE);
     per (add<Toggle> (op (0, O_FIXED), 772, 126, 80, 32), O_FIXED); per (add<Toggle> (op (0, O_ON), 772, 164, 80, 32, {}, "OP ON"), O_ON); per (add<Choice> (op (0, O_WAVE), 866, 118, 130, 42, opOn), O_WAVE);
     current = orange; per (add<Knob> (op (0, O_LEVEL), 1118, 112, 84, 98, opOn), O_LEVEL); per (add<Knob> (op (0, O_PAN), 1206, 118, 68, 88, opOn), O_PAN); per (add<Knob> (op (0, O_VEL), 1276, 118, 68, 88, opOn), O_VEL); per (add<Knob> (op (0, O_AMS), 1346, 118, 68, 88, opOn), O_AMS);
-    env.setBounds (520, 222, 560, 206); addAndMakeVisible (env); current = green;
+    env.setBounds (520, 222, 560, 206); addAndMakeVisible (env); link.setBounds (1000, 226, 76, 28); link.fontSize = 12.5f; link.chain = true; link.setTooltip ("One envelope for all eight operators. Linking copies this operator's envelope to the others, and from then on they move together."); addAndMakeVisible (link); current = green;
     for (int i = 0; i < 4; ++i) { per (add<Knob> (op (0, O_R1 + i), 1098 + i * 80, 222, 74, 96, opOn, "RATE " + juce::String (i + 1)), O_R1 + i); per (add<Knob> (op (0, O_L1 + i), 1098 + i * 80, 328, 74, 96, opOn, "LEVEL " + juce::String (i + 1)), O_L1 + i); }
     current = violet; per (add<Choice> (op (0, O_LC), 536, 508, 116, 42, opOn), O_LC); per (add<Knob> (op (0, O_LD), 664, 486, 76, 92, opOn), O_LD); per (add<Knob> (op (0, O_BP), 756, 480, 84, 100, opOn), O_BP); per (add<Knob> (op (0, O_RD), 856, 486, 76, 92, opOn), O_RD); per (add<Choice> (op (0, O_RC), 944, 508, 116, 42, opOn), O_RC);
     per (add<Knob> (op (0, O_RS), 1098, 486, 76, 92, opOn), O_RS); current = pink; add<Knob> (S_TIMBRE, 1192, 486, 76, 92); add<Knob> (S_BLOOM, 1272, 486, 76, 92);
@@ -148,7 +153,7 @@ void OpsPage::select (int o) { sel = o; ctx.proc.uiOp = o; graph.selected = o; f
 void OpsPage::mouseDown (const juce::MouseEvent& e) { for (int o = 0; o < 8; ++o) if (tab (o).contains (e.getPosition())) select (o); }
 void OpsPage::tick()
 {
-    WidgetPage::tick(); graph.poll(); env.poll(); for (int o = 0; o < 8; ++o) faders[(size_t) o]->meter (ctx.proc.synth.opLevel (o));
+    WidgetPage::tick(); graph.poll(); env.poll(); link.setLit (ctx.proc.envLink.load()); for (int o = 0; o < 8; ++o) faders[(size_t) o]->meter (ctx.proc.synth.opLevel (o));
     for (int o = 0; o < 8; ++o)
     {
         const int c = (int) ctx.proc.value (op (o, O_COARSE)), f = (int) ctx.proc.value (op (o, O_FINE)), d = (int) ctx.proc.value (op (o, O_DETUNE)); juce::String t;
